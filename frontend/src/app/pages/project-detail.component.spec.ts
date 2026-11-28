@@ -4,23 +4,22 @@ import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { of } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
-import { vi, MockInstance } from 'vitest';
-
-import * as WailsApp from '../../../wailsjs/go/main/App';
+import { Events, setTransport } from '@wailsio/runtime';
+import { vi } from 'vitest';
 
 describe('ProjectDetailComponent', () => {
   let component: ProjectDetailComponent;
   let fixture: ComponentFixture<ProjectDetailComponent>;
-  let getProjectsSpy: MockInstance;
-  let getFindingsSpy: MockInstance;
-  let startScanSpy: MockInstance;
-  let getActiveScanSpy: MockInstance;
+  let getProjectsSpy: ReturnType<typeof vi.fn>;
+  let getFindingsSpy: ReturnType<typeof vi.fn>;
+  let startScanSpy: ReturnType<typeof vi.fn>;
+  let getActiveScanSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     getProjectsSpy = vi.fn().mockResolvedValue([
       { ID: '1', Name: 'Test Project 1', Workspace: 'W1', LastScan: '2023-01-01', Repositories: [{Location: "repo1"}] } as any
     ]);
-    
+
     getFindingsSpy = vi.fn().mockResolvedValue([
       { Id: 'f1', Title: 'Secret Exposed', Location: { File: 'main.go', Line: 10 } } as any
     ]);
@@ -30,24 +29,23 @@ describe('ProjectDetailComponent', () => {
     // Defaults to "no scan running". Individual tests override it.
     getActiveScanSpy = vi.fn().mockResolvedValue(null);
 
-    (window as any).go = {
-      main: {
-        App: {
-          GetProjects: getProjectsSpy,
-          GetProjectFindings: getFindingsSpy,
-          StartScan: startScanSpy,
-          GetActiveScan: getActiveScanSpy,
-          GetExceptions: vi.fn().mockResolvedValue([]),
-          GetAISettings: vi.fn().mockResolvedValue({ Provider: 'none', Enabled: false })
-        }
-      }
+    const handlers: Record<string, any> = {
+      'main.App.GetProjects': getProjectsSpy,
+      'main.App.GetProjectFindings': getFindingsSpy,
+      'main.App.StartScan': startScanSpy,
+      'main.App.GetActiveScan': getActiveScanSpy,
+      'main.App.GetExceptions': vi.fn().mockResolvedValue([]),
+      'main.App.GetAISettings': vi.fn().mockResolvedValue({ provider: 'none', enabled: false }),
+      'main.App.GetProjectScanHistory': vi.fn().mockResolvedValue([]),
     };
-    
-    (window as any).runtime = {
-      EventsOn: vi.fn(),
-      EventsOff: vi.fn(),
-      EventsOnMultiple: vi.fn()
-    };
+
+    setTransport({
+      call: async (_objectID: number, _method: number, _windowName: string, args: any) => {
+        const fn = handlers[args?.methodName];
+        if (!fn) return null;
+        return fn(...(args?.args ?? []));
+      },
+    });
 
     await TestBed.configureTestingModule({
       imports: [RouterModule.forRoot([]), FormsModule, ProjectDetailComponent],
@@ -69,16 +67,26 @@ describe('ProjectDetailComponent', () => {
   });
 
   afterEach(() => {
+    fixture.destroy();
+    Events.OffAll();
+    setTransport(null as any);
     vi.useRealTimers();
   });
+
+  async function flushAsync() {
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+  }
 
   it('should load project details and findings on init', async () => {
     fixture.detectChanges();
     // In Angular testing with fake timers, flush microtasks for promises
     for (let i = 0; i < 5; i++) {
-      await Promise.resolve();
+      await flushAsync();
       vi.advanceTimersByTime(200);
     }
+    await flushAsync();
     fixture.detectChanges();
 
     expect(component).toBeTruthy();
@@ -91,14 +99,15 @@ describe('ProjectDetailComponent', () => {
   it('should run a scan when requested', async () => {
     fixture.detectChanges();
     for (let i = 0; i < 5; i++) {
-      await Promise.resolve();
+      await flushAsync();
       vi.advanceTimersByTime(200);
     }
 
     component.runScan();
-    // Resolve the StartScan promise
-    await Promise.resolve();
-    vi.advanceTimersByTime(2000); // simulate the timeout wait
+    // Resolve the StartScan promise chain and the post-scan timeout
+    await flushAsync();
+    vi.advanceTimersByTime(2000);
+    await flushAsync();
 
     expect(startScanSpy).toHaveBeenCalledWith('1');
     expect(component.scanning()).toBe(false);
@@ -247,6 +256,34 @@ describe('ProjectDetailComponent', () => {
 
       expect(component.scanning()).toBe(false);
       expect(component.scanProgress()).toBeNull();
+    });
+  });
+
+  describe('Wails v3 event envelopes', () => {
+    it('unwraps WailsEvent.data payloads and unsubscribes on destroy', async () => {
+      fixture.detectChanges();
+      for (let i = 0; i < 5; i++) {
+        await Promise.resolve();
+        vi.advanceTimersByTime(200);
+      }
+
+      (window as any)._wails.dispatchWailsEvent({
+        name: 'scan-progress',
+        data: { projectId: '1', position: 30, total: 100, currentFile: 'src/app.go' },
+      });
+
+      expect(component.scanning()).toBe(true);
+      expect(component.scanPercent()).toBe(30);
+      expect(component.scanCurrentFile()).toBe('src/app.go');
+
+      fixture.destroy();
+
+      // After destroy, further events must not update the destroyed component.
+      (window as any)._wails.dispatchWailsEvent({
+        name: 'scan-progress',
+        data: { projectId: '1', position: 99, total: 100, currentFile: 'after.go' },
+      });
+      expect(component.scanPercent()).toBe(30);
     });
   });
 });

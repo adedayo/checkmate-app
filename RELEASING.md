@@ -25,7 +25,7 @@ In order, stopping at the first failure:
 4. Warns, and asks, if you are not on `main`.
 5. Runs `./test.sh` and `./scripts/validate-packaging.sh`.
 6. Rebuilds the frontend bundle and the Go binary.
-7. Bumps `frontend/package.json` and `wails.json`.
+7. Bumps `frontend/package.json`, `build/config.yml`, `build/darwin/Info*.plist`, `build/windows/info.json`, and `build/windows/nsis/wails_tools.nsh`.
 8. Commits, creates an annotated tag, and pushes both.
 
 It does not build artefacts and does not upload anything. That division is

@@ -37,9 +37,9 @@ cask "checkmate-app" do
   # style` flags a cask with a macOS-only artifact that omits it.
   depends_on :macos
 
-  # CheckMate.app, matching outputfilename in wails.json. The previous value
-  # was "checkmate-app.app", which no build has ever produced — the cask would
-  # have failed to link on install.
+  # CheckMate.app, matching info.productName in build/config.yml. The previous
+  # value was "checkmate-app.app", which no build has ever produced — the cask
+  # would have failed to link on install.
   app "CheckMate.app"
 
   # CheckMate is ad-hoc signed, not notarised — see docs/distribution.md for why

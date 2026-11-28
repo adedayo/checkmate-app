@@ -25,7 +25,7 @@ import (
 	"github.com/adedayo/checkmate/pkg/store/sqlite"
 	"github.com/google/uuid"
 	"github.com/mitchellh/go-homedir"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"gopkg.in/yaml.v3"
 )
 
@@ -313,10 +313,17 @@ func NewApp() *App {
 	return app
 }
 
-// startup is called when the app starts. The context is saved
-// so we can call the runtime methods
-func (a *App) startup(ctx context.Context) {
+// ServiceStartup is called by Wails v3 when the desktop application starts.
+// The context is saved for subsequent service calls.
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	a.ctx = ctx
+	return nil
+}
+
+func (a *App) emitEvent(name string, payload any) {
+	if wailsApp := application.Get(); wailsApp != nil {
+		wailsApp.Event.Emit(name, payload)
+	}
 }
 
 type WorkspaceMetrics struct {
@@ -1042,9 +1049,18 @@ func (a *App) DeleteProjectScans(projectID string) error {
 
 // SelectDirectory opens a native file dialog to select a directory
 func (a *App) SelectDirectory() (string, error) {
-	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Select Repository Directory",
-	})
+	wailsApp := application.Get()
+	if wailsApp == nil {
+		return "", fmt.Errorf("application not initialized")
+	}
+	dialog := wailsApp.Dialog.OpenFile().
+		SetTitle("Select Repository Directory").
+		CanChooseDirectories(true).
+		CanChooseFiles(false)
+	if win := wailsApp.Window.Current(); win != nil {
+		dialog.AttachToWindow(win)
+	}
+	return dialog.PromptForSingleSelection()
 }
 
 // AddRepository adds a repository location to an existing project
@@ -1160,7 +1176,7 @@ func (a *App) StartScan(projectID string) error {
 		go func() {
 			for event := range ch {
 				if event.Type == store.EventFinding {
-					runtime.EventsEmit(a.ctx, "scan-finding", event.Data)
+					a.emitEvent("scan-finding", event.Data)
 				}
 			}
 		}()
@@ -1187,7 +1203,7 @@ func (a *App) StartScan(projectID string) error {
 		// emits roughly four events a second regardless of corpus size — it
 		// does not need throttling here, and adding a second throttle would
 		// only make a short scan look stalled.
-		runtime.EventsEmit(a.ctx, "scan-progress", progress)
+		a.emitEvent("scan-progress", progress)
 	}
 
 	consumer := &dummyConsumer{}
@@ -1432,13 +1448,18 @@ func (a *App) ExportExceptions(projectID string) error {
 		return fmt.Errorf("store not initialized")
 	}
 
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           "Export Exceptions",
-		DefaultFilename: "checkmate-exceptions.yaml",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "YAML Files", Pattern: "*.yaml;*.yml"},
-		},
-	})
+	wailsApp := application.Get()
+	if wailsApp == nil {
+		return fmt.Errorf("application not initialized")
+	}
+	dialog := wailsApp.Dialog.SaveFile().
+		SetMessage("Export Exceptions").
+		SetFilename("checkmate-exceptions.yaml").
+		AddFilter("YAML Files", "*.yaml;*.yml")
+	if win := wailsApp.Window.Current(); win != nil {
+		dialog.AttachToWindow(win)
+	}
+	path, err := dialog.PromptForSingleSelection()
 
 	if err != nil || path == "" {
 		return err
@@ -1512,12 +1533,19 @@ func (a *App) ImportExceptions(projectID string) error {
 		return fmt.Errorf("store not initialized")
 	}
 
-	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Import Exceptions",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "YAML Files", Pattern: "*.yaml;*.yml"},
-		},
-	})
+	wailsApp := application.Get()
+	if wailsApp == nil {
+		return fmt.Errorf("application not initialized")
+	}
+	dialog := wailsApp.Dialog.OpenFile().
+		SetTitle("Import Exceptions").
+		CanChooseFiles(true).
+		CanChooseDirectories(false).
+		AddFilter("YAML Files", "*.yaml;*.yml")
+	if win := wailsApp.Window.Current(); win != nil {
+		dialog.AttachToWindow(win)
+	}
+	path, err := dialog.PromptForSingleSelection()
 
 	if err != nil || path == "" {
 		return err
@@ -1669,7 +1697,7 @@ func (a *App) triggerBulkAITriage(projectID, scanID string) {
 	log.Printf("Starting bulk AI triage for project %s (scan %s), findings: %d", projectID, scanID, total)
 
 	progress := AITriageProgress{Total: total}
-	runtime.EventsEmit(a.ctx, "ai-triage-progress", progress)
+	a.emitEvent("ai-triage-progress", progress)
 
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -1719,9 +1747,9 @@ func (a *App) triggerBulkAITriage(projectID, scanID string) {
 						}
 					}
 				}
-				runtime.EventsEmit(a.ctx, "scan-finding-updated", diag.ID)
+				a.emitEvent("scan-finding-updated", diag.ID)
 			}
-			runtime.EventsEmit(a.ctx, "ai-triage-progress", progress)
+			a.emitEvent("ai-triage-progress", progress)
 			mu.Unlock()
 		}(f)
 	}

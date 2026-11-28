@@ -92,8 +92,8 @@ sudo dnf install ./checkmate-app-2.2.0.x86_64.rpm
 chmod +x CheckMate-linux-amd64.AppImage && ./CheckMate-linux-amd64.AppImage
 ```
 
-The tarball is a bare binary and will not start without `libgtk-3-0` and
-`libwebkit2gtk-4.1-0`. The `.deb` and `.rpm` declare those, which is the
+The tarball is a bare binary and will not start without `libgtk-4-1` and
+`libwebkitgtk-6.0-4`. The `.deb` and `.rpm` declare those, which is the
 reason to prefer them.
 
 ## Container

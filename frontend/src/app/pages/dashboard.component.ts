@@ -6,8 +6,8 @@ import {
   GetDashboardAnalytics,
   GetAppVersion,
   CheckForUpdates,
-} from '../../../wailsjs/go/main/App';
-import { BrowserOpenURL } from '../../../wailsjs/runtime/runtime';
+} from '../../../bindings/checkmate-app/app';
+import { Browser } from '@wailsio/runtime';
 
 @Component({
   selector: 'app-dashboard',
@@ -1304,7 +1304,7 @@ export class DashboardComponent implements OnInit {
     if (info) {
       const url = info.downloadUrl || info.htmlUrl;
       if (url) {
-        BrowserOpenURL(url);
+        Browser.OpenURL(url);
       }
     }
   }

@@ -1,35 +1,25 @@
 # Build Directory
 
-The build directory is used to house all the build files and assets for your application. 
+The build directory houses Wails v3 configuration, Taskfiles, and platform build assets.
 
 The structure is:
 
-* bin - Output directory
-* darwin - macOS specific files
-* windows - Windows specific files
+* `config.yml` - Wails v3 application metadata and dev-mode configuration
+* `Taskfile.yml` - shared frontend, bindings, and icon generation tasks
+* `bin/` - output directory (git-ignored)
+* `darwin/` - macOS Taskfile, plists, and app icon (`icons.icns`)
+* `linux/` - Linux Taskfile
+* `windows/` - Windows Taskfile, icon, manifest, `info.json`, and NSIS installer files
 
-## Mac
+## macOS
 
-The `darwin` directory holds files specific to Mac builds.
-These may be customised and used as part of the build. To return these files to the default state, simply delete them
-and
-build with `wails build`.
-
-The directory contains the following files:
-
-- `Info.plist` - the main plist file used for Mac builds. It is used when building using `wails build`.
-- `Info.dev.plist` - same as the main plist file but used when building using `wails dev`.
+- `Info.plist` - production bundle metadata used by `wails task darwin:package`.
+- `Info.dev.plist` - development bundle metadata used by `wails dev`.
+- `icons.icns` - generated from `build/appicon.png` via `wails task common:generate:icons`.
 
 ## Windows
 
-The `windows` directory contains the manifest and rc files used when building with `wails build`.
-These may be customised for your application. To return these files to the default state, simply delete them and
-build with `wails build`.
-
-- `icon.ico` - The icon used for the application. This is used when building using `wails build`. If you wish to
-  use a different icon, simply replace this file with your own. If it is missing, a new `icon.ico` file
-  will be created using the `appicon.png` file in the build directory.
-- `installer/*` - The files used to create the Windows installer. These are used when building using `wails build`.
-- `info.json` - Application details used for Windows builds. The data here will be used by the Windows installer,
-  as well as the application itself (right click the exe -> properties -> details)
-- `wails.exe.manifest` - The main application manifest file.
+- `icon.ico` - generated from `build/appicon.png` via `wails task common:generate:icons`.
+- `info.json` - version and metadata embedded into the executable via `.syso`.
+- `wails.exe.manifest` - Windows application manifest.
+- `nsis/` - NSIS installer script (`project.nsi`) and Wails macros (`wails_tools.nsh`).

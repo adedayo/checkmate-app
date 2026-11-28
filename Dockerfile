@@ -36,7 +36,7 @@ RUN npm run build
 FROM golang:1.26-alpine AS builder
 
 RUN apk add --no-cache git gcc g++ musl-dev pkgconfig \
-    gtk+3.0-dev webkit2gtk-4.1-dev
+    gtk4.0-dev webkit2gtk-6.0-dev
 
 WORKDIR /app
 
@@ -53,7 +53,7 @@ COPY --from=frontend /app/dist/frontend ./frontend/dist/frontend
 ARG VERSION=dev
 ARG COMMIT=""
 ARG BUILD_DATE=""
-RUN CGO_ENABLED=1 GOOS=linux go build -trimpath -tags webkit2_41 \
+RUN CGO_ENABLED=1 GOOS=linux go build -trimpath \
     -ldflags "-s -w \
       -X checkmate-app/pkg/version.Version=${VERSION} \
       -X checkmate-app/pkg/version.Commit=${COMMIT} \

@@ -1,0 +1,40 @@
+# Wails v3 configuration for CheckMate.
+# When updating `info`, run `wails task common:update:build-assets` or bump via
+# `./scripts/release.sh`.
+version: '3'
+
+info:
+  companyName: "Adedayo Adetoye"
+  productName: "CheckMate"
+  productIdentifier: "com.adedayo.checkmate"
+  description: "Local SAST and secret exposure intelligence desktop engine."
+  copyright: "Copyright © 2026 Adedayo Adetoye."
+  comments: "Local SAST and secret exposure intelligence desktop engine."
+  version: "2.4.1"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - frontend
+      - build/bin
+    file:
+      - .DS_Store
+      - .gitignore
+      - .gitkeep
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails build DEV=true
+      type: blocking
+    - cmd: wails task common:dev:frontend
+      type: background
+    - cmd: wails task run
+      type: primary
+      exit_policy: shutdown

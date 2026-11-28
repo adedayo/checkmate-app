@@ -2,35 +2,61 @@ package main
 
 import (
 	"embed"
+	"fmt"
+	"io/fs"
+	"log"
+	"os"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"checkmate-app/pkg/version"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-//go:embed all:frontend/dist/frontend
+//go:embed all:frontend/dist/frontend/browser
 var assets embed.FS
 
 func main() {
-	// Create an instance of the app structure
-	app := NewApp()
+	build := version.Get()
+	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "-version" || os.Args[1] == "version") {
+		fmt.Printf("CheckMate %s (%s)\n", build.Version, build.Platform)
+		return
+	}
+	log.Printf("CheckMate %s (%s)", build.Version, build.Platform)
 
-	// Create application with options
-	err := wails.Run(&options.App{
-		Title:  "CheckMate",
-		Width:  1024,
-		Height: 768,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	appService := NewApp()
+
+	distFS, err := fs.Sub(assets, "frontend/dist/frontend/browser")
+	if err != nil {
+		log.Fatalf("failed to locate embedded frontend assets: %v", err)
+	}
+
+	app := application.New(application.Options{
+		Name:        "CheckMate",
+		Description: "Local SAST and secret exposure intelligence desktop engine.",
+		Services: []application.Service{
+			application.NewService(appService),
 		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
-		OnStartup:        app.startup,
-		Bind: []interface{}{
-			app,
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(distFS),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
 
-	if err != nil {
-		println("Error:", err.Error())
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "CheckMate",
+		Width:            1280,
+		Height:           800,
+		BackgroundColour: application.NewRGBA(27, 38, 54, 255),
+		URL:              "/",
+		Mac: application.MacWindow{
+			Backdrop: application.MacBackdropTranslucent,
+			TitleBar: application.MacTitleBarDefault,
+		},
+	})
+
+	if err := app.Run(); err != nil {
+		log.Fatal("wails run failed:", err)
 	}
 }

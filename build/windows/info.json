@@ -1,15 +1,15 @@
 {
-	"fixed": {
-		"file_version": "{{.Info.ProductVersion}}"
-	},
-	"info": {
-		"0000": {
-			"ProductVersion": "{{.Info.ProductVersion}}",
-			"CompanyName": "{{.Info.CompanyName}}",
-			"FileDescription": "{{.Info.ProductName}}",
-			"LegalCopyright": "{{.Info.Copyright}}",
-			"ProductName": "{{.Info.ProductName}}",
-			"Comments": "{{.Info.Comments}}"
-		}
-	}
+  "fixed": {
+    "file_version": "2.4.1"
+  },
+  "info": {
+    "0000": {
+      "ProductVersion": "2.4.1",
+      "CompanyName": "Adedayo Adetoye",
+      "FileDescription": "CheckMate",
+      "LegalCopyright": "Copyright © 2026 Adedayo Adetoye.",
+      "ProductName": "CheckMate",
+      "Comments": "Local SAST and secret exposure intelligence desktop engine."
+    }
+  }
 }

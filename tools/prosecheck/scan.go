@@ -45,6 +45,7 @@ var excludedDirs = map[string]bool{
 	".git":         true,
 	"openspec":     true,
 	"wailsjs":      true, // generated from Go bindings
+	"bindings":     true, // generated from Wails v3 Go bindings
 	"build":        true,
 	"coverage":     true,
 	".angular":     true,

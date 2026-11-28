@@ -1,5 +1,5 @@
 import { Component, signal, OnInit } from '@angular/core';
-import { GetProjects, CreateProject } from '../../../wailsjs/go/main/App';
+import { GetProjects, CreateProject } from '../../../bindings/checkmate-app/app';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';

@@ -185,7 +185,7 @@ To trigger an automated release:
 This script will:
 1. Validate semver formatting (`v2.4.1`) and verify a clean, synchronised `main` tree without `go.work` or `replace` directives.
 2. Run `./test.sh` (Go tests, `prosecheck`, Angular unit tests, packaging validation) and verify frontend & Go builds.
-3. Bump `frontend/package.json` and `wails.json` (`pkg/version.Version` is stamped via `-ldflags` at release build time).
+3. Bump `frontend/package.json`, `build/config.yml`, and platform build manifests (`pkg/version.Version` is stamped via `-ldflags` at release build time).
 4. Commit the version bump, create an annotated git tag (`v2.4.1`), and push to `origin`, triggering the GitHub Actions matrix build.
 
 See [RELEASING.md](RELEASING.md) for full details.
@@ -197,7 +197,7 @@ See [RELEASING.md](RELEASING.md) for full details.
 ### Prerequisites
 - **Go**: `1.26.6+`
 - **Node.js**: `24+` & `npm`
-- **Wails CLI**: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
+- **Wails v3 CLI**: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
 
 ### Running Development Server
 ```bash
@@ -205,8 +205,8 @@ See [RELEASING.md](RELEASING.md) for full details.
 git clone https://github.com/adedayo/checkmate-app.git
 cd checkmate-app
 
-# Launch Wails development environment (Hot Reloading)
-wails dev
+# Launch Wails v3 development environment (Hot Reloading)
+wails3 dev
 ```
 
 ---

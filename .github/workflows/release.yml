@@ -38,7 +38,7 @@ permissions:
 
 env:
   APP_NAME: CheckMate
-  WAILS_VERSION: v2.13.0
+  WAILS_VERSION: v3.1.0
 
 jobs:
   meta:
@@ -110,15 +110,15 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install Wails CLI
+      - name: Install Wails v3 CLI
         run: |
-          go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Build universal app bundle
         run: |
-          wails build -platform darwin/universal -clean \
-            -ldflags "${{ needs.meta.outputs.ldflags }}"
+          wails3 task darwin:package:universal \
+            EXTRA_LDFLAGS="${{ needs.meta.outputs.ldflags }}"
 
       # Signing and notarisation are one unit: a bundle that is signed but not
       # notarised is treated by Gatekeeper much as an unsigned one, while
@@ -206,8 +206,12 @@ jobs:
           # mount of the same volume first addresses the recurring cause; the
           # sleep gives indexing time to release the folder. A hard failure
           # after three attempts is a real problem and still fails the job.
+          APP_MB=$(du -sm "${APP_NAME}.app" | cut -f1)
+          DMG_MB=$(( APP_MB + APP_MB / 2 + 100 ))
+
           for attempt in 1 2 3; do
             if hdiutil create -volname "${APP_NAME}" -srcfolder "${APP_NAME}.app" \
+                 -size "${DMG_MB}m" -fs HFS+ \
                  -ov -format UDZO "${APP_NAME}-macos-universal.dmg"; then
               echo "DMG created on attempt ${attempt}."
               break
@@ -269,16 +273,29 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install NSIS and Wails CLI
+      - name: Install NSIS and Wails v3 CLI
         run: |
           choco install nsis -y --no-progress
-          go install github.com/wailsapp/wails/v2/cmd/wails@$env:WAILS_VERSION
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@$env:WAILS_VERSION"
           echo "$(go env GOPATH)\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          if (-not (Test-Path (Join-Path $nsis 'makensis.exe'))) {
+            $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, 'C:\ProgramData\chocolatey\lib') |
+              Where-Object { $_ -and (Test-Path $_) }
+            $found = Get-ChildItem -Path $roots -Filter 'makensis.exe' -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if (-not $found) { throw 'makensis.exe not found after installing NSIS' }
+            $nsis = $found.DirectoryName
+          }
+          echo $nsis | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Build application and installer
         run: |
-          wails build -platform windows/${{ matrix.arch }} -clean -nsis `
-            -ldflags "${{ needs.meta.outputs.ldflags }}"
+          $ErrorActionPreference = 'Stop'
+          makensis /VERSION
+          wails3 task windows:package ARCH=${{ matrix.arch }} `
+            EXTRA_LDFLAGS="${{ needs.meta.outputs.ldflags }}"
 
       - name: Authenticode sign
         if: env.WINDOWS_CERT_PFX != ''
@@ -290,7 +307,7 @@ jobs:
           # RFC 3161 timestamping, so the signature outlives the certificate.
           # Without it every artefact starts warning the day the cert expires,
           # including releases that were valid when they were published.
-          Get-ChildItem -Path build\bin -Include *.exe -Recurse | ForEach-Object {
+          Get-ChildItem -Path build\bin -Filter *.exe -Recurse | ForEach-Object {
             & signtool sign /f $pfx /p $env:WINDOWS_CERT_PASSWORD `
               /tr http://timestamp.digicert.com /td sha256 /fd sha256 /v $_.FullName
             if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($_.FullName)" }
@@ -299,12 +316,15 @@ jobs:
 
       - name: Package portable ZIP
         run: |
+          $ErrorActionPreference = 'Stop'
           cd build\bin
           Compress-Archive -Path "$env:APP_NAME.exe" `
             -DestinationPath "$env:APP_NAME-windows-${{ matrix.arch }}.zip"
-          Get-ChildItem -Filter '*installer*.exe' | ForEach-Object {
-            Rename-Item $_.FullName "$env:APP_NAME-windows-${{ matrix.arch }}-installer.exe"
+          $installer = Get-ChildItem -Filter '*installer*.exe' | Select-Object -First 1
+          if (-not $installer) {
+            throw "wails produced no NSIS installer in build\bin — check that makensis is on PATH"
           }
+          Rename-Item $installer.FullName "$env:APP_NAME-windows-${{ matrix.arch }}-installer.exe"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -337,7 +357,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config \
+            libgtk-4-dev libwebkitgtk-6.0-dev build-essential pkg-config \
             fuse libfuse2 desktop-file-utils
 
       - uses: actions/setup-go@v7
@@ -351,18 +371,16 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install Wails CLI and nfpm
+      - name: Install Wails v3 CLI and nfpm
         run: |
-          go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.41.3
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Build application
-        env:
-          GOFLAGS: -tags=webkit2_41
         run: |
-          wails build -platform linux/${{ matrix.arch }} -clean -tags webkit2_41 \
-            -ldflags "${{ needs.meta.outputs.ldflags }}"
+          wails3 task linux:build ARCH=${{ matrix.arch }} \
+            EXTRA_LDFLAGS="${{ needs.meta.outputs.ldflags }}"
 
       - name: Package tarball
         run: |

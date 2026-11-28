@@ -22,13 +22,21 @@ fail() { echo "  ✖ $*" >&2; FAILURES=$((FAILURES + 1)); }
 echo "Validating packaging manifests"
 
 for f in \
+  Taskfile.yml \
+  build/config.yml \
+  build/Taskfile.yml \
   build/appicon.png \
+  build/darwin/Taskfile.yml \
+  build/darwin/icons.icns \
   build/darwin/Info.plist \
   build/darwin/Info.dev.plist \
+  build/linux/Taskfile.yml \
+  build/windows/Taskfile.yml \
   build/windows/icon.ico \
   build/windows/info.json \
   build/windows/wails.exe.manifest \
-  build/windows/installer/project.nsi \
+  build/windows/nsis/project.nsi \
+  build/windows/nsis/wails_tools.nsh \
   packaging/linux/nfpm.yaml \
   packaging/linux/checkmate-app.desktop \
   packaging/linux/checkmate-app.png \
@@ -41,7 +49,7 @@ do
 done
 
 python3 - <<'PY' || exit 1
-import glob, json, os, re, sys
+import glob, json, os, plistlib, re, sys
 
 failures = 0
 
@@ -56,30 +64,38 @@ def check(label, fn):
 
 check("build/windows/info.json is valid JSON",
       lambda: json.load(open("build/windows/info.json")))
-check("wails.json is valid JSON",
-      lambda: json.load(open("wails.json")))
 
-# The plists are Go templates and so are not parseable as plists. Checking that
-# the delimiters balance catches the realistic failure — a hand-edit dropping a
-# brace. The identifier checks read <string> values rather than raw text,
-# because both files discuss the com.wails.* default in a comment explaining
-# why it is not used, and a check that cannot distinguish an explanation from a
-# defect gets silenced rather than fixed.
-def plist_templates():
+def product_name():
+    try:
+        import yaml
+        cfg = yaml.safe_load(open("build/config.yml"))
+        name = cfg.get("info", {}).get("productName", "")
+        if not name:
+            raise ValueError("build/config.yml missing info.productName")
+        return name
+    except ImportError:
+        text = open("build/config.yml").read()
+        m = re.search(r'^\s*productName:\s*"([^"]+)"', text, re.MULTILINE)
+        if not m:
+            raise ValueError("build/config.yml missing info.productName")
+        return m.group(1)
+
+check("build/config.yml defines info.productName", product_name)
+
+def plist_files():
     for p in ("build/darwin/Info.plist", "build/darwin/Info.dev.plist"):
-        text = open(p).read()
-        if text.count("{{") != text.count("}}"):
-            raise ValueError(f"{p}: unbalanced template delimiters")
-        values = re.findall(r"<string>(.*?)</string>", text, re.DOTALL)
-        if any(v.startswith("com.wails.") for v in values):
+        with open(p, "rb") as fh:
+            data = plistlib.load(fh)
+        ident = data.get("CFBundleIdentifier", "")
+        if ident.startswith("com.wails."):
             raise ValueError(f"{p}: still uses the com.wails.* default bundle identifier")
-        if not any(v.startswith("com.adedayo.checkmate") for v in values):
+        if not ident.startswith("com.adedayo.checkmate"):
             raise ValueError(f"{p}: missing the com.adedayo.checkmate bundle identifier")
-check("darwin plists are templated and correctly identified", plist_templates)
+check("darwin plists are valid XML and correctly identified", plist_files)
 
 # The specific defect this catches: the cask used to declare
-# app "checkmate-app.app" while wails.json produces CheckMate.app, so the cask
-# could never have linked the application it installed.
+# app "checkmate-app.app" while build/config.yml produces CheckMate.app, so
+# the cask could never have linked the application it installed.
 def cask():
     text = open("packaging/homebrew/checkmate-app.rb").read()
     if re.search(r"^\s*sha256\s+:no_check", text, re.MULTILINE):
@@ -87,7 +103,7 @@ def cask():
     if not re.search(r'^\s*sha256\s+"[0-9a-f]{64}"', text, re.MULTILINE):
         raise ValueError("cask has no 64-character sha256 placeholder or value")
 
-    expected = json.load(open("wails.json"))["outputfilename"]
+    expected = product_name()
     m = re.search(r'^\s*app\s+"([^"]+)"', text, re.MULTILINE)
     if not m:
         raise ValueError("cask declares no app stanza")
@@ -150,11 +166,11 @@ def nfpm_binary_matches_wails():
     for key in ("name", "arch", "version", "contents", "depends"):
         if key not in d:
             raise ValueError(f"missing key: {key}")
-    expected = json.load(open("wails.json"))["outputfilename"]
+    expected = product_name()
     src = d["contents"][0]["src"]
     if not src.endswith(expected):
-        raise ValueError(f"nfpm source {src!r} does not match wails outputfilename {expected!r}")
-check("nfpm manifest is coherent with wails.json", nfpm_binary_matches_wails)
+        raise ValueError(f"nfpm source {src!r} does not match build/config.yml productName {expected!r}")
+check("nfpm manifest is coherent with build/config.yml", nfpm_binary_matches_wails)
 
 def desktop_entry():
     text = open("packaging/linux/checkmate-app.desktop").read()

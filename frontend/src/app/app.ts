@@ -1,6 +1,6 @@
 import { Component, signal, OnInit } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { GetAppVersion } from '../../wailsjs/go/main/App';
+import { GetAppVersion } from '../../bindings/checkmate-app/app';
 import { HlmImports } from './shared/ui';
 
 @Component({

@@ -105,10 +105,10 @@ import re, sys
 
 version = sys.argv[1]
 
-def bump(path, pattern, label):
+def bump(path, pattern, label, flags=0):
     with open(path) as f:
         text = f.read()
-    new, n = re.subn(pattern, lambda m: m.group(1) + '"%s"' % version, text, count=1)
+    new, n = re.subn(pattern, lambda m: m.group(1) + '"%s"' % version, text, count=1, flags=flags)
     if n != 1:
         sys.exit(f"no {label} found in {path}")
     with open(path, "w") as f:
@@ -116,7 +116,54 @@ def bump(path, pattern, label):
     print(f"  {path} -> {version}")
 
 bump("frontend/package.json", r'("version"\s*:\s*)"[^"]*"', "version field")
-bump("wails.json", r'("productVersion"\s*:\s*)"[^"]*"', "info.productVersion")
+bump("build/config.yml", r'(^\s*version:\s*)"[^"]*"', "info.version", flags=re.MULTILINE)
+
+for plist in ("build/darwin/Info.plist", "build/darwin/Info.dev.plist"):
+    with open(plist) as f:
+        ptext = f.read()
+    for key in ("CFBundleVersion", "CFBundleShortVersionString"):
+        ptext, n = re.subn(
+            rf'(<key>{key}</key>\s*<string>)[^<]*(</string>)',
+            lambda m: m.group(1) + version + m.group(2),
+            ptext,
+            count=1,
+        )
+        if n != 1:
+            sys.exit(f"no {key} in {plist}")
+    with open(plist, "w") as f:
+        f.write(ptext)
+    print(f"  {plist} -> {version}")
+
+win_info = "build/windows/info.json"
+with open(win_info) as f:
+    wtext = f.read()
+for field in ("file_version", "ProductVersion"):
+    wtext, n = re.subn(
+        rf'("{field}"\s*:\s*)"[^"]*"',
+        lambda m: m.group(1) + '"%s"' % version,
+        wtext,
+        count=1,
+    )
+    if n != 1:
+        sys.exit(f"no {field} in {win_info}")
+with open(win_info, "w") as f:
+    f.write(wtext)
+print(f"  {win_info} -> {version}")
+
+nsh = "build/windows/nsis/wails_tools.nsh"
+with open(nsh) as f:
+    ntext = f.read()
+ntext, n = re.subn(
+    r'(!define INFO_PRODUCTVERSION\s+)"[^"]*"',
+    lambda m: m.group(1) + '"%s"' % version,
+    ntext,
+    count=1,
+)
+if n != 1:
+    sys.exit(f"no INFO_PRODUCTVERSION in {nsh}")
+with open(nsh, "w") as f:
+    f.write(ntext)
+print(f"  {nsh} -> {version}")
 PY
 
 # pkg/version.Version stays "dev" on purpose. It is what an unstamped local
@@ -125,16 +172,29 @@ PY
 
 # ─── Tag and push ───────────────────────────────────────────────────────────
 
+BUMP_FILES=(
+  frontend/package.json
+  build/config.yml
+  build/darwin/Info.plist
+  build/darwin/Info.dev.plist
+  build/windows/info.json
+  build/windows/nsis/wails_tools.nsh
+)
+
 if [ "${DRY_RUN}" = true ]; then
   step "Dry run — reverting version bump"
-  git checkout -- frontend/package.json wails.json
+  git checkout -- "${BUMP_FILES[@]}"
   echo "✔ Everything that would gate ${VERSION} passed. Nothing was tagged."
   exit 0
 fi
 
 step "Committing and tagging"
-git add frontend/package.json wails.json
-git commit -m "build(release): ${VERSION}"
+git add "${BUMP_FILES[@]}"
+if git diff --cached --quiet; then
+  echo "  Version manifests already at ${BARE} — nothing to commit."
+else
+  git commit -m "build(release): ${VERSION}"
+fi
 git tag -a "${VERSION}" -m "CheckMate ${VERSION}"
 
 git push origin HEAD

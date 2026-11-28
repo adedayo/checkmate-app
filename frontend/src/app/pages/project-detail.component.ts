@@ -28,8 +28,8 @@ import {
   GetAISettings,
   MarkFindingTruePositive,
   GetActiveScan,
-} from '../../../wailsjs/go/main/App';
-import { EventsOn, EventsOff } from '../../../wailsjs/runtime/runtime';
+} from '../../../bindings/checkmate-app/app';
+import { Events } from '@wailsio/runtime';
 import { CommonModule } from '@angular/common';
 import { NgxChartsModule } from '@swimlane/ngx-charts';
 import { severityScheme } from '../shared/ui/chart-theme';
@@ -1668,52 +1668,60 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
     });
   });
 
+  private eventUnsubscribers: Array<() => void> = [];
+
+  private unwrapEvent<T>(ev: any): T {
+    return (ev && typeof ev === 'object' && 'data' in ev ? ev.data : ev) as T;
+  }
+
   constructor(
     private route: ActivatedRoute,
     private cdr: ChangeDetectorRef,
   ) {}
 
   ngOnInit() {
-    EventsOn('scan-finding', (finding: any) => {
-      this.findings.update((f) => [...f, finding]);
-    });
+    this.eventUnsubscribers.push(
+      Events.On('scan-finding', (ev: any) => {
+        const finding = this.unwrapEvent<any>(ev);
+        this.findings.update((f) => [...f, finding]);
+      }),
+      Events.On('scan-progress', (ev: any) => {
+        const progress = this.unwrapEvent<any>(ev);
+        // "scan-progress" is a single global channel. Without this guard, a scan
+        // running on another project would drive this project's progress bar.
+        // Events predating the projectId field are accepted rather than dropped.
+        const pid = this.currentProjectId();
+        if (progress?.projectId && pid && progress.projectId !== pid) return;
 
-    EventsOn('scan-progress', (progress: any) => {
-      // "scan-progress" is a single global channel. Without this guard, a scan
-      // running on another project would drive this project's progress bar.
-      // Events predating the projectId field are accepted rather than dropped.
-      const pid = this.currentProjectId();
-      if (progress?.projectId && pid && progress.projectId !== pid) return;
-
-      this.scanProgress.set(progress);
-      // A scan may have been started elsewhere — from another view, or before
-      // this component existed. Progress arriving is proof it is running.
-      if (!this.scanning()) this.scanning.set(true);
-    });
-
-    EventsOn('ai-triage-progress', (progress: any) => {
-      this.aiTriageProgress.set(progress);
-      if (progress.completed + progress.failed >= progress.total) {
-        setTimeout(() => this.aiTriageProgress.set(null), 3000);
-      }
-    });
-
-    EventsOn('scan-finding-updated', () => {
-      if (this.fetchFindingsTimeout) clearTimeout(this.fetchFindingsTimeout);
-      this.fetchFindingsTimeout = setTimeout(() => {
-        if (this.project()) {
-          const pid = this.project().id || this.project().ID;
-          GetProjectFindings(pid, '').then((data: any) => {
-            this.findings.set(data || []);
-            const sel = this.selectedFinding();
-            if (sel) {
-              const updated = data.find((f: any) => (f.id || f.ID) === (sel.id || sel.ID));
-              if (updated) this.selectedFinding.set(updated);
-            }
-          });
+        this.scanProgress.set(progress);
+        // A scan may have been started elsewhere — from another view, or before
+        // this component existed. Progress arriving is proof it is running.
+        if (!this.scanning()) this.scanning.set(true);
+      }),
+      Events.On('ai-triage-progress', (ev: any) => {
+        const progress = this.unwrapEvent<any>(ev);
+        this.aiTriageProgress.set(progress);
+        if (progress && progress.completed + progress.failed >= progress.total) {
+          setTimeout(() => this.aiTriageProgress.set(null), 3000);
         }
-      }, 1000);
-    });
+      }),
+      Events.On('scan-finding-updated', () => {
+        if (this.fetchFindingsTimeout) clearTimeout(this.fetchFindingsTimeout);
+        this.fetchFindingsTimeout = setTimeout(() => {
+          if (this.project()) {
+            const pid = this.project().id || this.project().ID;
+            GetProjectFindings(pid, '').then((data: any) => {
+              this.findings.set(data || []);
+              const sel = this.selectedFinding();
+              if (sel) {
+                const updated = data.find((f: any) => (f.id || f.ID) === (sel.id || sel.ID));
+                if (updated) this.selectedFinding.set(updated);
+              }
+            });
+          }
+        }, 1000);
+      }),
+    );
 
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
@@ -1792,10 +1800,10 @@ export class ProjectDetailComponent implements OnInit, OnDestroy {
     // These listeners are registered on the Wails runtime, which outlives the
     // component. Without this, navigating away and back stacks a second set of
     // handlers and every finding gets appended twice.
-    EventsOff('scan-finding');
-    EventsOff('scan-progress');
-    EventsOff('ai-triage-progress');
-    EventsOff('scan-finding-updated');
+    for (const unsubscribe of this.eventUnsubscribers) {
+      unsubscribe();
+    }
+    this.eventUnsubscribers = [];
 
     if (this.fetchFindingsTimeout) clearTimeout(this.fetchFindingsTimeout);
     // Same reasoning as the listeners: the interval outlives the component and

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/adedayo/checkmate/pkg/store/sqlite"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // setupTestApp creates a new App instance hooked to an ephemeral SQLite store
@@ -27,7 +28,9 @@ func setupTestApp(t *testing.T) (*App, func()) {
 		store: pm,
 	}
 
-	app.startup(context.Background())
+	if err := app.ServiceStartup(context.Background(), application.ServiceOptions{}); err != nil {
+		t.Fatalf("ServiceStartup failed: %v", err)
+	}
 
 	cleanup := func() {
 		os.RemoveAll(tempDir)

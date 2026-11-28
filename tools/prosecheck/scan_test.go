@@ -160,6 +160,8 @@ func TestGeneratedBindingsAreExempt(t *testing.T) {
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, "app", "wailsjs", "go", "models.ts"),
 		"export const x = \"generated — do not edit\";\n")
+	mustWrite(t, filepath.Join(dir, "frontend", "bindings", "checkmate-app", "models.ts"),
+		"export const y = \"generated — do not edit\";\n")
 
 	hits, err := scanTree(dir)
 	if err != nil {

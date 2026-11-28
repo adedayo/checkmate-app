@@ -1,8 +1,8 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { GetAISettings, UpdateAISettings } from '../../../wailsjs/go/main/App';
-import { store } from '../../../wailsjs/go/models';
+import { GetAISettings, UpdateAISettings } from '../../../bindings/checkmate-app/app';
+import { AISettings } from '../../../bindings/github.com/adedayo/checkmate/pkg/store/models';
 import { HlmImports } from '../shared/ui';
 
 @Component({
@@ -170,14 +170,14 @@ import { HlmImports } from '../shared/ui';
   `,
 })
 export class SettingsComponent implements OnInit {
-  settings: store.AISettings = new store.AISettings({
+  settings: AISettings = {
     enabled: false,
     provider: 'ollama',
     model: 'llama3',
     baseUrl: 'http://127.0.0.1:11434/v1',
     apiKey: '',
     defaultPromptMode: 'REDACTED',
-  });
+  };
 
   loading = signal<boolean>(true);
   saving = signal<boolean>(false);

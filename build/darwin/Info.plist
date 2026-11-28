@@ -1,12 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
     <dict>
         <key>CFBundlePackageType</key>
         <string>APPL</string>
         <key>CFBundleName</key>
-        <string>{{.Info.ProductName}}</string>
+        <string>CheckMate</string>
         <key>CFBundleExecutable</key>
-        <string>{{.OutputFilename}}</string>
+        <string>CheckMate</string>
+
         <!-- Not com.wails.* . This identifier is what macOS keys preferences,
              saved state, notification permissions and the signing certificate
              against; inheriting the framework's default namespace makes the
@@ -14,62 +16,28 @@
              be corrected later without orphaning all of them. -->
         <key>CFBundleIdentifier</key>
         <string>com.adedayo.checkmate</string>
+
         <key>CFBundleVersion</key>
-        <string>{{.Info.ProductVersion}}</string>
+        <string>2.4.1</string>
         <key>CFBundleGetInfoString</key>
-        <string>{{.Info.Comments}}</string>
+        <string>Local SAST and secret exposure intelligence desktop engine.</string>
         <key>CFBundleShortVersionString</key>
-        <string>{{.Info.ProductVersion}}</string>
+        <string>2.4.1</string>
         <key>CFBundleIconFile</key>
-        <string>iconfile</string>
+        <string>icons</string>
+        <key>CFBundleDevelopmentRegion</key>
+        <string>en</string>
+
         <key>LSApplicationCategoryType</key>
         <string>public.app-category.developer-tools</string>
 
-        <!-- 10.15 is the WKWebView floor Wails targets. Declaring 10.13, the
-             Wails default, lets the bundle launch on systems where the webview
-             then fails to initialise, which presents to the user as an app
-             that opens a blank window rather than one that declines to install. -->
+        <!-- 12.0 is the minimum macOS deployment target Wails v3 targets. -->
         <key>LSMinimumSystemVersion</key>
-        <string>10.15.0</string>
+        <string>12.0.0</string>
+
         <key>NSHighResolutionCapable</key>
         <string>true</string>
         <key>NSHumanReadableCopyright</key>
-        <string>{{.Info.Copyright}}</string>
-        {{if .Info.FileAssociations}}
-        <key>CFBundleDocumentTypes</key>
-        <array>
-          {{range .Info.FileAssociations}}
-          <dict>
-            <key>CFBundleTypeExtensions</key>
-            <array>
-              <string>{{.Ext}}</string>
-            </array>
-            <key>CFBundleTypeName</key>
-            <string>{{.Name}}</string>
-            <key>CFBundleTypeRole</key>
-            <string>{{.Role}}</string>
-            <key>CFBundleTypeIconFile</key>
-            <string>{{.IconName}}</string>
-          </dict>
-          {{end}}
-        </array>
-        {{end}}
-        {{if .Info.Protocols}}
-        <key>CFBundleURLTypes</key>
-        <array>
-          {{range .Info.Protocols}}
-            <dict>
-                <key>CFBundleURLName</key>
-                <string>com.adedayo.checkmate.{{.Scheme}}</string>
-                <key>CFBundleURLSchemes</key>
-                <array>
-                    <string>{{.Scheme}}</string>
-                </array>
-                <key>CFBundleTypeRole</key>
-                <string>{{.Role}}</string>
-            </dict>
-          {{end}}
-        </array>
-        {{end}}
+        <string>Copyright © 2026 Adedayo Adetoye.</string>
     </dict>
 </plist>
