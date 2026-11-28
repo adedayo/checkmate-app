@@ -10,7 +10,7 @@ info:
   description: "Local SAST and secret exposure intelligence desktop engine."
   copyright: "Copyright © 2026 Adedayo Adetoye."
   comments: "Local SAST and secret exposure intelligence desktop engine."
-  version: "2.4.1"
+  version: "2.5.0"
 
 dev_mode:
   root_path: .
